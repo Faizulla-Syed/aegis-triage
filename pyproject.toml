@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aegis-triage"
+version = "0.1.0"
+description = "AI-assisted security triage for cloud-native codebases"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [
+    { name = "Faizulla Syed", email = "syedfaizulla9999@gmail.com" }
+]
+
+dependencies = [
+    "click>=8.1.7",
+    "pydantic>=2.7.0",
+    "PyYAML>=6.0.1",
+    "rich>=13.7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2",
+    "pytest-cov>=5.0",
+    "ruff>=0.5",
+]
+
+[project.scripts]
+aegis-triage = "aegis_triage.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aegis_triage"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
