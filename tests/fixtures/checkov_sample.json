@@ -1,0 +1,24 @@
+{
+  "check_type": "terraform",
+  "results": {
+    "failed_checks": [
+      {
+        "check_id": "CKV_AWS_23",
+        "check_name": "Ensure the security group has a description",
+        "file_path": "main.tf",
+        "file_line_range": [12, 18],
+        "severity": "LOW",
+        "guideline": "https://docs.bridgecrew.io/docs/networking_29"
+      },
+      {
+        "check_id": "CKV_AWS_20",
+        "check_name": "Ensure the S3 bucket does not allow READ permissions to everyone",
+        "file_path": "s3.tf",
+        "file_line_range": [4, 22],
+        "severity": "HIGH",
+        "guideline": "https://docs.bridgecrew.io/docs/s3_1-acl-read-permissions-everyone"
+      }
+    ],
+    "passed_checks": []
+  }
+}
