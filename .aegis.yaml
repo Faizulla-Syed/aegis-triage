@@ -1,0 +1,23 @@
+scan:
+  enabled:
+    - trivy
+    - checkov
+  ignore_paths:
+    - .git
+    - node_modules
+    - vendor
+    - dist
+
+triage:
+  backend: anthropic
+  model: claude-sonnet-5
+  batch_size: 10
+  min_confidence_for_pr: 0.75
+
+github:
+  repo: syedfaizulla/aegis-triage
+  base_branch: main
+  branch_prefix: aegis/
+  labels:
+    - security
+    - aegis-triage
