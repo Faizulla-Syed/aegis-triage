@@ -1,0 +1,31 @@
+name: self-scan
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"  # Monday 06:17 UTC
+  workflow_dispatch:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install trivy
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh \
+            | sudo sh -s -- -b /usr/local/bin v0.53.0
+      - name: Install checkov
+        run: pip install checkov==3.2.288
+      - name: Install aegis-triage
+        run: pip install -e .
+      - name: Scan and open PRs
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: aegis-triage scan --repo . --config .aegis.yaml --open-prs
