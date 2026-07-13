@@ -1,0 +1,68 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "aegis.fullname" . }}
+  labels: {{- include "aegis.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels: {{- include "aegis.labels" . | nindent 12 }}
+          {{- with .Values.podAnnotations }}
+          annotations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: {{ include "aegis.fullname" . }}
+          {{- with .Values.nodeSelector }}
+          nodeSelector: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.tolerations }}
+          tolerations: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          initContainers:
+            - name: clone
+              image: alpine/git:2.45.2
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  git clone --depth 1 --branch "{{ .Values.targetRepo.ref }}" \
+                    "{{ .Values.targetRepo.cloneUrl }}" /workspace
+              volumeMounts:
+                - name: workspace
+                  mountPath: /workspace
+          containers:
+            - name: aegis-triage
+              image: {{ include "aegis.image" . | quote }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args:
+                - scan
+                - --repo
+                - /workspace
+                - --config
+                - /workspace/.aegis.yaml
+                - --open-prs
+              envFrom:
+                - secretRef:
+                    name: {{ .Values.existingSecret }}
+              volumeMounts:
+                - name: workspace
+                  mountPath: /workspace
+                - name: tmp
+                  mountPath: /tmp
+              resources: {{- toYaml .Values.resources | nindent 16 }}
+              securityContext: {{- toYaml .Values.securityContext | nindent 16 }}
+          volumes:
+            - name: workspace
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}

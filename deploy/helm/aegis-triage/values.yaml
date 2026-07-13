@@ -1,0 +1,51 @@
+image:
+  repository: ghcr.io/syedfaizulla/aegis-triage
+  tag: ""          # defaults to Chart.appVersion when empty
+  pullPolicy: IfNotPresent
+
+# CronJob schedule for the periodic scan.
+schedule: "17 6 * * 1"   # Monday 06:17 UTC
+
+targetRepo:
+  # Public HTTPS clone URL. For private repos, use sshCloneUrl and mount a key.
+  cloneUrl: "https://github.com/syedfaizulla/aegis-triage.git"
+  ref: main
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 1Gi
+  limits:
+    cpu: 2
+    memory: 4Gi
+
+# Runs on a spot pool by default - scans are retryable.
+nodeSelector:
+  cloud.google.com/gke-spot: "true"
+
+tolerations:
+  - key: "cloud.google.com/gke-spot"
+    operator: "Equal"
+    value: "true"
+    effect: "NoSchedule"
+
+# Secret with ANTHROPIC_API_KEY and GITHUB_TOKEN. Create out-of-band:
+#   kubectl create secret generic aegis-triage-secrets \
+#     --from-literal=ANTHROPIC_API_KEY=... \
+#     --from-literal=GITHUB_TOKEN=...
+existingSecret: aegis-triage-secrets
+
+serviceAccount:
+  create: true
+  # For Workload Identity, annotate with iam.gke.io/gcp-service-account.
+  annotations: {}
+
+podAnnotations: {}
+
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: [ALL]
