@@ -1,0 +1,35 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aegis-triage
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: security
+  source:
+    repoURL: oci://ghcr.io/syedfaizulla/charts
+    chart: aegis-triage
+    targetRevision: 0.4.2
+    helm:
+      releaseName: aegis-triage
+      valueFiles:
+        - values.yaml
+      # Override per-cluster values by adding a valueFiles entry that lives in
+      # your gitops repo, e.g. environments/prod/aegis-triage.values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: security
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+      - ServerSideApply=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 30s
+        maxDuration: 5m
+        factor: 2
