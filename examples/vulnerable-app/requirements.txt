@@ -1,0 +1,5 @@
+# Old versions with known CVEs. Trivy will flag.
+urllib3==1.26.5
+requests==2.25.0
+flask==1.1.2
+pyyaml==5.3.1
