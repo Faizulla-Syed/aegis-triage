@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aegis-triage"
-version = "0.1.0"
+version = "0.4.2"
 description = "AI-assisted security triage for cloud-native codebases"
 readme = "README.md"
 license = { file = "LICENSE" }
