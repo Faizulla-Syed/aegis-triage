@@ -15,7 +15,7 @@ triage:
   min_confidence_for_pr: 0.75
 
 github:
-  repo: syedfaizulla/aegis-triage
+  repo: Faizulla-Syed/aegis-triage
   base_branch: main
   branch_prefix: aegis/
   labels:

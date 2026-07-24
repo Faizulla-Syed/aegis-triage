@@ -6,8 +6,8 @@ metadata:
 spec:
   description: Security-adjacent workloads (aegis-triage, kube-bench, etc.)
   sourceRepos:
-    - "oci://ghcr.io/syedfaizulla/charts"
-    - "https://github.com/syedfaizulla/aegis-triage"
+    - "oci://ghcr.io/Faizulla-Syed/charts"
+    - "https://github.com/Faizulla-Syed/aegis-triage"
   destinations:
     - namespace: security
       server: https://kubernetes.default.svc

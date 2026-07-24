@@ -1,8 +1,15 @@
 """Thin wrapper around PyGithub for the operations we actually need."""
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from github.Repository import Repository
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -20,15 +27,12 @@ class GithubClient:
         if not token:
             raise RuntimeError("GITHUB_TOKEN not set")
         self._gh = Github(token)
-        if repo:
-            self._repo = self._gh.get_repo(repo)
-        else:
-            self._repo = None
+        self._repo: Repository | None = self._gh.get_repo(repo) if repo else None
 
     def bind_repo(self, repo: str) -> None:
         self._repo = self._gh.get_repo(repo)
 
-    def _require_repo(self):
+    def _require_repo(self) -> Repository:
         if self._repo is None:
             raise RuntimeError("Repo not bound; call bind_repo() first")
         return self._repo
@@ -85,7 +89,8 @@ class GithubClient:
         if reviewers:
             try:
                 pr.create_review_request(reviewers=reviewers)
-            except Exception:
-                # Reviewer requests fail on personal repos - not worth blocking.
-                pass
+            except Exception as exc:
+                # Reviewer requests fail on personal repos (no collaborators to
+                # request). Not worth blocking the PR, but log why it was skipped.
+                log.warning("could not request reviewers %s on #%d: %s", reviewers, pr.number, exc)
         return OpenedPR(number=pr.number, url=pr.html_url, branch=branch)

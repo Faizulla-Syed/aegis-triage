@@ -1,10 +1,8 @@
 """aegis-triage command-line interface."""
 from __future__ import annotations
 
-import json
 import logging
-import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import click
@@ -42,7 +40,12 @@ def main(ctx: click.Context, verbose: bool) -> None:
 @main.command()
 @click.option("--repo", "repo_path", type=click.Path(path_type=Path, exists=True), default=".")
 @click.option("--config", "config_path", type=click.Path(path_type=Path))
-@click.option("--output", "output_path", type=click.Path(path_type=Path), default="scan-results/report.json")
+@click.option(
+    "--output",
+    "output_path",
+    type=click.Path(path_type=Path),
+    default="scan-results/report.json",
+)
 @click.option("--triage/--no-triage", default=True, help="Run LLM triage on findings.")
 @click.option("--open-prs/--no-open-prs", default=False, help="Open PRs for actionable findings.")
 def scan(
@@ -66,8 +69,8 @@ def scan(
         all_findings.extend(findings)
 
     report = Report(
-        run_id=datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S"),
-        started_at=datetime.now(timezone.utc),
+        run_id=datetime.now(UTC).strftime("%Y%m%d%H%M%S"),
+        started_at=datetime.now(UTC),
         target_repo=str(repo_path.resolve()),
         findings=all_findings,
     )
@@ -82,7 +85,7 @@ def scan(
         report.triage_results = engine.triage(all_findings)
         _print_triage_summary(report)
 
-    report.finished_at = datetime.now(timezone.utc)
+    report.finished_at = datetime.now(UTC)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(report.model_dump_json(indent=2))
     console.print(f"\nReport written to [cyan]{output_path}[/cyan]")
