@@ -3,8 +3,21 @@
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
+{{/*
+Fullname. Follows the standard Helm convention of not repeating the chart name
+when the release name already contains it: `helm install aegis-triage ./aegis-triage`
+produced `aegis-triage-aegis-triage`, while the Terraform Workload Identity
+binding in deploy/terraform/main.tf targets `<namespace>/<var.name>` -
+`security/aegis-triage`. The names never matched, so the binding pointed at a
+ServiceAccount that did not exist and Workload Identity silently never worked.
+*/}}
 {{- define "aegis.fullname" -}}
-{{- printf "%s-%s" .Release.Name (include "aegis.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- $name := include "aegis.name" . -}}
+{{- if contains $name .Release.Name -}}
+{{- .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" .Release.Name $name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
 {{- end -}}
 
 {{- define "aegis.labels" -}}
