@@ -13,6 +13,13 @@ class TrivyScanner(Scanner):
     name = "trivy"
     binary = "trivy"
 
+    def _acceptable_exit_codes(self) -> set[int]:
+        # Trivy only returns non-zero for findings when --exit-code is passed,
+        # which we do not pass. So any non-zero here is a genuine failure -
+        # notably exit 1 for "failed to download vulnerability DB", which the
+        # inherited {0, 1} default silently accepted as a clean scan.
+        return {0}
+
     def _build_command(self, target: Path) -> list[str]:
         return [
             self.binary,
@@ -50,8 +57,12 @@ class TrivyScanner(Scanner):
     def _vuln_to_finding(self, v: dict[str, Any], target_path: str) -> Finding:
         vuln_id = v.get("VulnerabilityID", "UNKNOWN")
         pkg = v.get("PkgName", "")
+        # Include the installed version: the same CVE can legitimately appear
+        # twice for one package name at different versions (vendored copies,
+        # multi-stage images), and those are distinct findings.
+        installed = v.get("InstalledVersion", "")
         return Finding(
-            id=f"trivy:{vuln_id}:{target_path}:{pkg}",
+            id=f"trivy:{vuln_id}:{target_path}:{pkg}:{installed}",
             scanner="trivy",
             rule_id=vuln_id,
             title=v.get("Title") or f"{vuln_id} in {pkg}",
@@ -66,8 +77,14 @@ class TrivyScanner(Scanner):
 
     def _misconfig_to_finding(self, m: dict[str, Any], target_path: str) -> Finding:
         rid = m.get("ID", "UNKNOWN")
+        cause = m.get("CauseMetadata") or {}
+        start_line = cause.get("StartLine")
+        # The line number is part of the identity. Without it a rule that fires
+        # twice in one file (e.g. DS002 on lines 3 and 17 of a multi-stage
+        # Dockerfile) produces two Findings with the same id, and the engine's
+        # by-id dict silently collapses them into one.
         return Finding(
-            id=f"trivy:{rid}:{target_path}",
+            id=f"trivy:{rid}:{target_path}:{start_line if start_line is not None else 0}",
             scanner="trivy",
             rule_id=rid,
             title=m.get("Title", rid),
@@ -75,8 +92,8 @@ class TrivyScanner(Scanner):
             severity=Severity.parse(m.get("Severity")),
             location=Location(
                 path=target_path,
-                line_start=m.get("CauseMetadata", {}).get("StartLine"),
-                line_end=m.get("CauseMetadata", {}).get("EndLine"),
+                line_start=start_line,
+                line_end=cause.get("EndLine"),
             ),
             references=m.get("References", []) or [],
             raw=m,

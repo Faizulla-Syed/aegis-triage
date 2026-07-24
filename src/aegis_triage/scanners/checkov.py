@@ -10,13 +10,10 @@ from aegis_triage.scanners.base import Scanner
 
 # Checkov severity strings come from the underlying policy metadata and are
 # inconsistent across frameworks. This is our best-effort mapping.
-_SEVERITY_MAP = {
-    "CRITICAL": Severity.CRITICAL,
-    "HIGH": Severity.HIGH,
-    "MEDIUM": Severity.MEDIUM,
-    "LOW": Severity.LOW,
-    "INFO": Severity.INFO,
-}
+# Severity normalization lives in Severity.parse so all three scanners share one
+# vocabulary. The old local map defaulted to MEDIUM, which meant community-edition
+# checkov (which emits "severity": null for most checks) marked everything MEDIUM -
+# manufacturing confidence the data does not support. UNKNOWN is the honest answer.
 
 
 class CheckovScanner(Scanner):
@@ -53,7 +50,6 @@ class CheckovScanner(Scanner):
         return findings
 
     def _to_finding(self, f: dict[str, Any], check_type: str) -> Finding:
-        raw_sev = (f.get("severity") or "").upper()
         line_range = f.get("file_line_range") or [None, None]
         line_start = line_range[0] if len(line_range) > 0 else None
         line_end = line_range[1] if len(line_range) > 1 else None
@@ -63,7 +59,7 @@ class CheckovScanner(Scanner):
             rule_id=f["check_id"],
             title=f.get("check_name", f["check_id"]),
             description=f.get("guideline") or "",
-            severity=_SEVERITY_MAP.get(raw_sev, Severity.MEDIUM),
+            severity=Severity.parse(f.get("severity")),
             location=Location(
                 path=f["file_path"],
                 line_start=line_start,

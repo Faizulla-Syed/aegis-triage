@@ -85,5 +85,7 @@ def test_checkov_handles_null_guideline():
     assert len(findings) == 1
     assert findings[0].references == []
     assert findings[0].description == ""
-    # No explicit severity from checkov falls back to MEDIUM.
-    assert findings[0].severity == Severity.MEDIUM
+    # Community-edition checkov emits "severity": null. UNKNOWN is the honest
+    # answer; the old local map defaulted these to MEDIUM, which invented a
+    # severity the data never supplied.
+    assert findings[0].severity == Severity.UNKNOWN

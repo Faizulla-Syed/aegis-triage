@@ -29,11 +29,17 @@ class Severity(StrEnum):
             "critical": cls.CRITICAL,
             "high": cls.HIGH,
             "error": cls.HIGH,
+            "important": cls.HIGH,  # Red Hat / Amazon Linux vendor severity
             "medium": cls.MEDIUM,
             "moderate": cls.MEDIUM,
             "warning": cls.MEDIUM,
+            "warn": cls.MEDIUM,
             "low": cls.LOW,
+            "negligible": cls.LOW,  # Trivy / Debian
             "info": cls.INFO,
+            "informational": cls.INFO,
+            "note": cls.INFO,  # SARIF
+            "none": cls.INFO,
             "unknown": cls.UNKNOWN,
         }
         return mapping.get(r, cls.UNKNOWN)
