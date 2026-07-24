@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from aegis_triage.models import Severity
@@ -54,3 +55,35 @@ def test_checkov_handles_multi_framework_list_output():
     multi = f"[{(FIXTURES / 'checkov_sample.json').read_text()}]"
     findings = scanner._parse_output(multi, Path("."))
     assert len(findings) == 2
+
+
+def test_checkov_handles_null_guideline():
+    """Real checkov output carries "guideline": null for many checks.
+
+    The key is present with a None value, so .get("guideline", "") returns
+    None rather than the default - this crashed a live scan on .startswith().
+    """
+    scanner = CheckovScanner()
+    payload = json.dumps(
+        {
+            "check_type": "terraform",
+            "results": {
+                "failed_checks": [
+                    {
+                        "check_id": "CKV_AWS_18",
+                        "check_name": "Ensure S3 bucket has access logging enabled",
+                        "file_path": "main.tf",
+                        "file_line_range": [1, 5],
+                        "severity": None,
+                        "guideline": None,
+                    }
+                ]
+            },
+        }
+    )
+    findings = scanner._parse_output(payload, Path("."))
+    assert len(findings) == 1
+    assert findings[0].references == []
+    assert findings[0].description == ""
+    # No explicit severity from checkov falls back to MEDIUM.
+    assert findings[0].severity == Severity.MEDIUM
