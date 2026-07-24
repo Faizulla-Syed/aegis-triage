@@ -34,7 +34,7 @@ class Config(BaseModel):
     github: GithubConfig = Field(default_factory=GithubConfig)
 
     @classmethod
-    def load(cls, path: Path | None) -> "Config":
+    def load(cls, path: Path | None) -> Config:
         if path is None or not path.exists():
             return cls()
         data: dict[str, Any] = yaml.safe_load(path.read_text()) or {}

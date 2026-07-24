@@ -44,7 +44,7 @@ class Scanner(ABC):
         cmd = self._build_command(target)
         log.debug("running %s: %s", self.name, " ".join(cmd))
         try:
-            proc = subprocess.run(  # noqa: S603
+            proc = subprocess.run(
                 cmd,
                 capture_output=True,
                 text=True,

@@ -1,6 +1,6 @@
 # aegis-triage
 
-[![ci](https://github.com/syedfaizulla/aegis-triage/actions/workflows/ci.yml/badge.svg)](https://github.com/syedfaizulla/aegis-triage/actions/workflows/ci.yml)
+[![ci](https://github.com/Faizulla-Syed/aegis-triage/actions/workflows/ci.yml/badge.svg)](https://github.com/Faizulla-Syed/aegis-triage/actions/workflows/ci.yml)
 [![python](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -92,7 +92,7 @@ triage decision looks like.
 ## Development
 
 ```bash
-git clone https://github.com/syedfaizulla/aegis-triage.git
+git clone https://github.com/Faizulla-Syed/aegis-triage.git
 cd aegis-triage
 pip install -e ".[dev]"
 

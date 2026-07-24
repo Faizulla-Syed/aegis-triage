@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class Severity(str, Enum):
+class Severity(StrEnum):
     """Normalized severity levels. Scanner-specific levels are mapped into these."""
 
     CRITICAL = "critical"
@@ -19,7 +19,7 @@ class Severity(str, Enum):
     UNKNOWN = "unknown"
 
     @classmethod
-    def parse(cls, raw: str | None) -> "Severity":
+    def parse(cls, raw: str | None) -> Severity:
         """Best-effort mapping from arbitrary scanner strings."""
         if not raw:
             return cls.UNKNOWN
@@ -65,7 +65,7 @@ class Finding(BaseModel):
     raw: dict[str, Any] = Field(default_factory=dict, repr=False)
 
 
-class TriageDecision(str, Enum):
+class TriageDecision(StrEnum):
     KEEP = "keep"
     DROP_FALSE_POSITIVE = "drop_false_positive"
     DROP_UNREACHABLE = "drop_unreachable"

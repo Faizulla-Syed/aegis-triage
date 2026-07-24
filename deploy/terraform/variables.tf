@@ -23,7 +23,7 @@ variable "schedule" {
 
 variable "image_repository" {
   type    = string
-  default = "ghcr.io/syedfaizulla/aegis-triage"
+  default = "ghcr.io/Faizulla-Syed/aegis-triage"
 }
 
 variable "image_tag" {
@@ -33,7 +33,7 @@ variable "image_tag" {
 
 variable "chart_repository" {
   type    = string
-  default = "oci://ghcr.io/syedfaizulla/charts"
+  default = "oci://ghcr.io/Faizulla-Syed/charts"
 }
 
 variable "chart_version" {
