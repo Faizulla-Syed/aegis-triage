@@ -69,6 +69,8 @@ class CheckovScanner(Scanner):
                 line_start=line_start,
                 line_end=line_end,
             ),
-            references=[f["guideline"]] if f.get("guideline", "").startswith("http") else [],
+            # Checkov emits "guideline": null for many checks, so .get(key, "")
+            # is not enough here - the key is present, the value is None.
+            references=[f["guideline"]] if (f.get("guideline") or "").startswith("http") else [],
             raw={"check_type": check_type, **f},
         )
