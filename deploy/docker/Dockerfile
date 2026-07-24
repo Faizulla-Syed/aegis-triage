@@ -9,7 +9,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /build
 
-COPY pyproject.toml README.md ./
+# LICENSE is required at build time: pyproject declares license = { file = "LICENSE" },
+# and hatchling fails metadata validation if it is missing.
+COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 
 RUN pip install --upgrade pip build && \
