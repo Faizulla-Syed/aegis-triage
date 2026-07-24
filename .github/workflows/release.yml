@@ -5,8 +5,36 @@ on:
     tags:
       - "v*.*.*"
 
+permissions:
+  contents: read
+
 jobs:
+  # The tag is the source of truth, but the version is also written into
+  # pyproject.toml and Chart.yaml. If they disagree, tagging v0.5.0 publishes
+  # artifacts labelled 0.4.2. Fail before anything ships.
+  check-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Extract version from tag
+        id: v
+        run: echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+      - name: Verify pyproject and chart agree with the tag
+        run: |
+          set -euo pipefail
+          tag="${{ steps.v.outputs.version }}"
+          proj=$(python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          chart=$(grep -E '^version:' deploy/helm/aegis-triage/Chart.yaml | awk '{print $2}')
+          echo "tag=$tag pyproject=$proj chart=$chart"
+          if [ "$tag" != "$proj" ] || [ "$tag" != "$chart" ]; then
+            echo "::error::version mismatch - tag=$tag pyproject=$proj chart=$chart"
+            exit 1
+          fi
+
   publish-image:
+    needs: check-version
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -19,22 +47,62 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Extract version
-        id: v
-        run: echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+      # Container refs must be lowercase. github.repository keeps the owner's
+      # capitalisation (Faizulla-Syed), which build-push-action rejects - this
+      # job would have failed on the very first tag.
+      - name: Lowercase the image ref
+        id: ref
+        run: echo "repo=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v7
         with:
           context: .
           file: deploy/docker/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.repository }}:${{ steps.v.outputs.version }}
-            ghcr.io/${{ github.repository }}:latest
+            ghcr.io/${{ steps.ref.outputs.repo }}:${{ needs.check-version.outputs.version }}
+            ghcr.io/${{ steps.ref.outputs.repo }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  publish-pypi:
+  # Terraform and ArgoCD both install the chart from oci://ghcr.io/<owner>/charts,
+  # but nothing ever pushed it there, so `terraform apply` and ArgoCD sync both
+  # failed with chart-not-found.
+  publish-chart:
+    needs: check-version
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.2
+      - name: Lowercase the owner
+        id: owner
+        run: echo "owner=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - name: Log in to ghcr
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" \
+            | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Package and push chart
+        run: |
+          set -euo pipefail
+          helm package deploy/helm/aegis-triage \
+            --version "${{ needs.check-version.outputs.version }}" \
+            --app-version "${{ needs.check-version.outputs.version }}"
+          helm push "aegis-triage-${{ needs.check-version.outputs.version }}.tgz" \
+            "oci://ghcr.io/${{ steps.owner.outputs.owner }}/charts"
+
+  publish-pypi:
+    needs: check-version
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      # Trusted Publishing: PyPI verifies this workflow's OIDC identity rather
+      # than us holding a long-lived API token in repo secrets.
+      id-token: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -43,5 +111,3 @@ jobs:
       - run: pip install build
       - run: python -m build
       - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          password: ${{ secrets.PYPI_API_TOKEN }}

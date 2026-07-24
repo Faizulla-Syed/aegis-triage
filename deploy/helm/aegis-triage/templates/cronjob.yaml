@@ -27,9 +27,22 @@ spec:
           {{- with .Values.tolerations }}
           tolerations: {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- with .Values.podSecurityContext }}
+          securityContext: {{- toYaml . | nindent 12 }}
+          {{- end }}
           initContainers:
             - name: clone
               image: alpine/git:2.45.2
+              # Without this the init container runs as root and the pod is
+              # rejected outright by a namespace labelled with the restricted
+              # PodSecurity standard - which a namespace called "security"
+              # very plausibly is.
+              securityContext: {{- toYaml .Values.securityContext | nindent 16 }}
+              # alpine/git defaults HOME to /root, which UID 1000 cannot write
+              # and readOnlyRootFilesystem would block anyway.
+              env:
+                - name: HOME
+                  value: /tmp
               command:
                 - sh
                 - -c
@@ -40,6 +53,8 @@ spec:
               volumeMounts:
                 - name: workspace
                   mountPath: /workspace
+                - name: tmp
+                  mountPath: /tmp
           containers:
             - name: aegis-triage
               image: {{ include "aegis.image" . | quote }}
@@ -54,15 +69,33 @@ spec:
               envFrom:
                 - secretRef:
                     name: {{ .Values.existingSecret }}
+              # readOnlyRootFilesystem means every scanner needs an explicit
+              # writable cache. Trivy defaults to $HOME/.cache/trivy and fails
+              # to download its vulnerability DB without this.
+              env:
+                - name: HOME
+                  value: /home/aegis
+                - name: XDG_CACHE_HOME
+                  value: /cache
+                - name: TRIVY_CACHE_DIR
+                  value: /cache/trivy
               volumeMounts:
                 - name: workspace
                   mountPath: /workspace
                 - name: tmp
                   mountPath: /tmp
+                - name: cache
+                  mountPath: /cache
+                - name: home
+                  mountPath: /home/aegis
               resources: {{- toYaml .Values.resources | nindent 16 }}
               securityContext: {{- toYaml .Values.securityContext | nindent 16 }}
           volumes:
             - name: workspace
               emptyDir: {}
             - name: tmp
+              emptyDir: {}
+            - name: cache
+              emptyDir: {}
+            - name: home
               emptyDir: {}

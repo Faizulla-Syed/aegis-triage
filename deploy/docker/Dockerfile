@@ -39,8 +39,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY --from=builder /install /usr/local
 
-# Non-root user for the runtime container.
-RUN groupadd -r aegis && useradd -r -g aegis -d /home/aegis -m aegis
+# Non-root user for the runtime container. The UID is pinned to 1000 to match
+# securityContext.runAsUser in the Helm chart: `useradd -r` allocates a system
+# UID below 1000, so the pod ran as a UID with no passwd entry, HOME resolved
+# to "/", and Trivy tried to write its cache to /.cache on a read-only rootfs.
+RUN groupadd -g 1000 aegis && useradd -u 1000 -g aegis -d /home/aegis -m aegis
+ENV HOME=/home/aegis
 USER aegis
 WORKDIR /workspace
 

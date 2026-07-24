@@ -6,7 +6,7 @@ metadata:
 spec:
   description: Security-adjacent workloads (aegis-triage, kube-bench, etc.)
   sourceRepos:
-    - "oci://ghcr.io/Faizulla-Syed/charts"
+    - "oci://ghcr.io/faizulla-syed/charts"
     - "https://github.com/Faizulla-Syed/aegis-triage"
   destinations:
     - namespace: security
