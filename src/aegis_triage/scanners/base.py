@@ -59,6 +59,17 @@ class Scanner(ABC):
                 f"{self.name} exited with {proc.returncode}: {proc.stderr[:500]}"
             )
 
+        # A non-zero exit with nothing on stdout is a failure, not a clean run.
+        # Scanners that use exit codes to signal "findings present" always emit
+        # their report too; a fatal error produces an empty stdout. Without this
+        # the run reports zero findings and exits 0 - the worst outcome a
+        # security tool can have, because it looks identical to success.
+        if proc.returncode != 0 and not proc.stdout.strip():
+            raise ScannerError(
+                f"{self.name} exited with {proc.returncode} and produced no output "
+                f"(treating as failure, not as a clean scan): {proc.stderr[:500]}"
+            )
+
         findings = self._parse_output(proc.stdout, target)
         log.info("%s produced %d findings", self.name, len(findings))
         return findings

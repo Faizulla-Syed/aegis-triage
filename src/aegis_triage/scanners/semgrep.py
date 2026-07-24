@@ -8,11 +8,10 @@ from typing import Any
 from aegis_triage.models import Finding, Location, Severity
 from aegis_triage.scanners.base import Scanner
 
-_SEVERITY_MAP = {
-    "ERROR": Severity.HIGH,
-    "WARNING": Severity.MEDIUM,
-    "INFO": Severity.INFO,
-}
+# Severity normalization lives in Severity.parse so all three scanners share one
+# vocabulary. Semgrep's own map only covered ERROR/WARNING/INFO, so the CVSS-style
+# names newer rule schemas emit (CRITICAL/HIGH/LOW) fell through to a MEDIUM
+# default - silently downgrading criticals and upgrading lows.
 
 
 class SemgrepScanner(Scanner):
@@ -44,8 +43,7 @@ class SemgrepScanner(Scanner):
         return findings
 
     def _to_finding(self, r: dict[str, Any]) -> Finding:
-        extra = r.get("extra", {})
-        raw_sev = extra.get("severity", "").upper()
+        extra = r.get("extra") or {}
         path = r.get("path", "")
         start = r.get("start", {}).get("line")
         end = r.get("end", {}).get("line")
@@ -53,9 +51,9 @@ class SemgrepScanner(Scanner):
             id=f"semgrep:{r['check_id']}:{path}:{start or 0}",
             scanner="semgrep",
             rule_id=r["check_id"],
-            title=extra.get("message", r["check_id"]).split("\n")[0][:120],
-            description=extra.get("message", ""),
-            severity=_SEVERITY_MAP.get(raw_sev, Severity.MEDIUM),
+            title=(extra.get("message") or r["check_id"]).split("\n")[0][:120],
+            description=extra.get("message") or "",
+            severity=Severity.parse(extra.get("severity")),
             location=Location(path=path, line_start=start, line_end=end),
             references=extra.get("metadata", {}).get("references", []) or [],
             raw=r,
