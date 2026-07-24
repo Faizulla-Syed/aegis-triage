@@ -5,27 +5,69 @@ on:
     - cron: "17 6 * * 1"  # Monday 06:17 UTC
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: self-scan
+  cancel-in-progress: false
+
+env:
+  # Kept in step with deploy/docker/Dockerfile. v0.53.0 was pinned here and in
+  # the image, but that tag has no GitHub Release - only a git tag - which is
+  # why the installer below could resolve the version and then fail to fetch it.
+  TRIVY_VERSION: "0.72.0"
+  CHECKOV_VERSION: "3.2.288"
+
 jobs:
   scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write        # create aegis/* branches
+      pull-requests: write   # open the remediation PRs
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+          cache: pip
+
+      # Pull the pinned binary from its release and verify it against the
+      # published checksums, rather than piping an unpinned installer script
+      # from a moving branch into `sudo sh`. deploy/docker/Dockerfile made the
+      # same change; this job holds contents:write and ANTHROPIC_API_KEY, so it
+      # is the last place that pattern belongs.
       - name: Install trivy
         run: |
-          curl -sSfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh \
-            | sudo sh -s -- -b /usr/local/bin v0.53.0
+          set -euo pipefail
+          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          tarball="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfL -o "$tarball" "$base/$tarball"
+          curl -sSfL -o checksums.txt "$base/trivy_${TRIVY_VERSION}_checksums.txt"
+          grep " ${tarball}\$" checksums.txt | sha256sum -c -
+          tar xzf "$tarball" trivy
+          install -m 0755 trivy /usr/local/bin/trivy
+          rm -f "$tarball" checksums.txt trivy
+          trivy --version
+
       - name: Install checkov
-        run: pip install checkov==3.2.288
+        run: pip install "checkov==${CHECKOV_VERSION}"
+
       - name: Install aegis-triage
         run: pip install -e .
+
       - name: Scan and open PRs
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: aegis-triage scan --repo . --config .aegis.yaml --open-prs
+
+      # Without this a failed run leaves no evidence of what was found.
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scan-report
+          path: scan-results/report.json
+          if-no-files-found: warn
