@@ -66,7 +66,7 @@ jobs:
       # Without this a failed run leaves no evidence of what was found.
       - name: Upload report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: scan-report
           path: scan-results/report.json
